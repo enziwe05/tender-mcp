@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 
 PROVINCES = ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo",
              "Mpumalanga", "North West", "Northern Cape", "Western Cape"]
@@ -70,20 +71,27 @@ def get_province(buyer_name):
 
 
 def flatten(release):
+    buyer_name = release["buyer"]["name"]
+    description = release["tender"]["description"]
+
+    province = get_province(buyer_name)
+    if province == "National":
+        province = get_province(description)
+
     return {
         "ocid": release["ocid"],
         "title": release["tender"]["title"],
         "status": release["tender"]["status"],
-        "description": release["tender"]["description"],
-        "buyer": release["buyer"]["name"],
+        "description": description,
+        "buyer": buyer_name,
         "closing_date": release["tender"]["tenderPeriod"]["endDate"],
         "category": release["tender"]["mainProcurementCategory"],
-        "province": get_province(release["buyer"]["name"])
-        
+        "province": province,
     }
 
+
 def search_tenders(keyword, province, today):
-    conn = sqlite3.connect("tenders.db")
+    conn = sqlite3.connect(Path(__file__).parent / "tenders.db")
     rows = conn.execute(
         "SELECT buyer, province, closing_date, description FROM tenders "
         "WHERE closing_date > ? "
@@ -95,53 +103,20 @@ def search_tenders(keyword, province, today):
     conn.close()
     return rows
 
+if __name__ == "__main__":
+    with open("01072026.json", encoding="utf-8") as f:
+        data = json.load(f)
 
-with open("01072026.json", encoding="utf-8") as f:
-    data = json.load(f)
+    conn = sqlite3.connect("tenders.db")
 
-conn = sqlite3.connect("tenders.db")
+    releases = sorted(data["Releases"], key=lambda r: r["date"])
 
-releases = sorted(data["Releases"], key=lambda r: r["date"])
-
-for release in releases:
-    row = flatten(release)
-    conn.execute(
-        "INSERT OR REPLACE INTO tenders VALUES "
-        "(:ocid, :title, :status, :description, :buyer, :closing_date, :category, :province)",
-        row,
-    )
-conn.commit()
-
-print(conn.execute("SELECT COUNT(*) FROM tenders").fetchone())
-print(conn.execute("SELECT ocid, buyer, province FROM tenders LIMIT 3").fetchall())
-
-for row in conn.execute(
-    "SELECT province, COUNT(*) FROM tenders GROUP BY province ORDER BY COUNT(*) DESC"
-):
-    print(row)
-
-today = "2026-07-31"
-print(conn.execute(
-    "SELECT COUNT(*) FROM tenders WHERE closing_date > ? AND status = 'active'",
-    (today,),
-).fetchone())
-
-for row in conn.execute("SELECT status, COUNT(*) FROM tenders GROUP BY status"):
-    print(row)
-
-keyword = "plumb"
-rows = conn.execute(
-    "SELECT description FROM tenders "
-    "WHERE closing_date > ? AND status = 'active' AND description LIKE ?",
-    (today, f"%{keyword}%"),
-).fetchall()
-
-for r in search_tenders("security", "Western Cape", "2026-07-31"):
-    print(r)
-
-
-print(len(rows))
-for r in rows[:3]:
-    print(r)
-
-conn.close()
+    for release in releases:
+        row = flatten(release)
+        conn.execute(
+            "INSERT OR REPLACE INTO tenders VALUES "
+            "(:ocid, :title, :status, :description, :buyer, :closing_date, :category, :province)",
+            row,
+        )
+    conn.commit()
+    conn.close()
