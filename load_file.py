@@ -82,6 +82,19 @@ def flatten(release):
         
     }
 
+def search_tenders(keyword, province, today):
+    conn = sqlite3.connect("tenders.db")
+    rows = conn.execute(
+        "SELECT buyer, province, closing_date, description FROM tenders "
+        "WHERE closing_date > ? "
+        "AND status = 'active' "
+        "AND description LIKE ? "
+        "AND (province = ? OR province = 'National')",
+        (today, f"%{keyword}%", province),
+    ).fetchall()
+    conn.close()
+    return rows
+
 
 with open("01072026.json", encoding="utf-8") as f:
     data = json.load(f)
@@ -115,5 +128,20 @@ print(conn.execute(
 
 for row in conn.execute("SELECT status, COUNT(*) FROM tenders GROUP BY status"):
     print(row)
+
+keyword = "plumb"
+rows = conn.execute(
+    "SELECT description FROM tenders "
+    "WHERE closing_date > ? AND status = 'active' AND description LIKE ?",
+    (today, f"%{keyword}%"),
+).fetchall()
+
+for r in search_tenders("security", "Western Cape", "2026-07-31"):
+    print(r)
+
+
+print(len(rows))
+for r in rows[:3]:
+    print(r)
 
 conn.close()
