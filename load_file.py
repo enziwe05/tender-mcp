@@ -73,11 +73,13 @@ def flatten(release):
     return {
         "ocid": release["ocid"],
         "title": release["tender"]["title"],
+        "status": release["tender"]["status"],
         "description": release["tender"]["description"],
         "buyer": release["buyer"]["name"],
         "closing_date": release["tender"]["tenderPeriod"]["endDate"],
         "category": release["tender"]["mainProcurementCategory"],
-        "province": get_province(release["buyer"]["name"]),
+        "province": get_province(release["buyer"]["name"])
+        
     }
 
 
@@ -92,12 +94,26 @@ for release in releases:
     row = flatten(release)
     conn.execute(
         "INSERT OR REPLACE INTO tenders VALUES "
-        "(:ocid, :title, :description, :buyer, :closing_date, :category, :province)",
+        "(:ocid, :title, :status, :description, :buyer, :closing_date, :category, :province)",
         row,
     )
 conn.commit()
 
 print(conn.execute("SELECT COUNT(*) FROM tenders").fetchone())
 print(conn.execute("SELECT ocid, buyer, province FROM tenders LIMIT 3").fetchall())
+
+for row in conn.execute(
+    "SELECT province, COUNT(*) FROM tenders GROUP BY province ORDER BY COUNT(*) DESC"
+):
+    print(row)
+
+today = "2026-07-31"
+print(conn.execute(
+    "SELECT COUNT(*) FROM tenders WHERE closing_date > ? AND status = 'active'",
+    (today,),
+).fetchone())
+
+for row in conn.execute("SELECT status, COUNT(*) FROM tenders GROUP BY status"):
+    print(row)
 
 conn.close()
