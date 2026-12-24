@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from pathlib import Path
+from collector import fetch_tenders
 
 PROVINCES = ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo",
              "Mpumalanga", "North West", "Northern Cape", "Western Cape"]
@@ -92,6 +93,7 @@ def flatten(release):
 
 def search_tenders(keyword, province, today):
     conn = sqlite3.connect(Path(__file__).parent / "tenders.db")
+    conn.row_factory = sqlite3.Row
     rows = conn.execute(
         "SELECT buyer, province, closing_date, description FROM tenders "
         "WHERE closing_date > ? "
@@ -101,15 +103,19 @@ def search_tenders(keyword, province, today):
         (today, f"%{keyword}%", province),
     ).fetchall()
     conn.close()
-    return rows
+    return [dict(row) for row in rows]
 
 if __name__ == "__main__":
-    with open("01072026.json", encoding="utf-8") as f:
-        data = json.load(f)
+    releases = fetch_tenders("2026-12-01", "2026-12-24")
+
+    if  releases is None:
+        print("API down, using the downloaded file")
+        with open("01072026.json", encoding="utf-8") as f:
+            releases = json.load(f)["Releases"]
 
     conn = sqlite3.connect("tenders.db")
 
-    releases = sorted(data["Releases"], key=lambda r: r["date"])
+    releases = sorted(releases, key=lambda r: r["date"])
 
     for release in releases:
         row = flatten(release)

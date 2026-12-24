@@ -17,7 +17,7 @@ def fetch_tenders(date_from, date_to, page=1, page_size=50):
         return None
 
 if __name__ == "__main__":
-    releases = fetch_tenders("2025-8-15", "2025-8-20")
+    releases = fetch_tenders("2025-8-15", "2025-08-20")
 
     if releases is None:
         print("No data this run.")
