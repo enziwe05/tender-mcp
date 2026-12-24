@@ -2,6 +2,9 @@ import json
 import sqlite3
 from pathlib import Path
 from collector import fetch_tenders
+from sentence_transformers import SentenceTransformer, util
+
+MODEL = SentenceTransformer("all-MiniLM-L6-v2")
 
 PROVINCES = ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo",
              "Mpumalanga", "North West", "Northern Cape", "Western Cape"]
@@ -98,12 +101,24 @@ def search_tenders(keyword, province, today):
         "SELECT buyer, province, closing_date, description FROM tenders "
         "WHERE closing_date > ? "
         "AND status = 'active' "
-        "AND description LIKE ? "
         "AND (province = ? OR province = 'National')",
-        (today, f"%{keyword}%", province),
+        (today, province),
     ).fetchall()
     conn.close()
-    return [dict(row) for row in rows]
+    results = [dict(row) for row in rows]
+    if not results:
+        return []
+
+    query = MODEL.encode(keyword)
+    texts = MODEL.encode([r["description"] for r in results])
+    scores = util.cos_sim(query, texts)[0]
+
+    for r, score in zip(results, scores):
+        r["score"] = round(float(score), 2)
+
+    results = [r for r in results if r["score"] >= 0.3]
+    results.sort(key=lambda r: r["score"], reverse=True)
+    return results[:10]
 
 if __name__ == "__main__":
     releases = fetch_tenders("2026-12-01", "2026-12-24")

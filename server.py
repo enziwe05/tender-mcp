@@ -8,7 +8,7 @@ mcp = MCPServer("SA Tenders")
 def find_tenders(keyword: str, province: str, today: str) -> list:
     """Find open South African government tenders.
 
-    keyword: word to look for in the description, e.g. "plumb" or "security".
+    keyword:keyword: what the business does, e.g. "fixing water pipes" or "security guarding".
     province: one of the 9 provinces, e.g. "Western Cape". National tenders are included.
     today: date as YYYY-MM-DD.
     """
